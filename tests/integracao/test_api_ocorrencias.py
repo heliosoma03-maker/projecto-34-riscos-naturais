@@ -43,6 +43,13 @@ class _ConexaoOcorrenciaFake:
         self.committed = False
         self.closed = False
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
     def cursor(self, dictionary=False):
         return _CursorOcorrenciaFake()
 
@@ -58,7 +65,7 @@ class _ConexaoOcorrenciaFake:
 
 def test_endpoint_ocorrencias_cria_e_despacha_equipa(client, monkeypatch):
     conexao_fake = _ConexaoOcorrenciaFake()
-    monkeypatch.setattr(api_modulo, "get_connection", lambda: conexao_fake)
+    monkeypatch.setattr(api_modulo, "get_conexao", lambda: conexao_fake)
 
     resposta = client.post(
         "/api/v1/integracoes/ocorrencias",

@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import os
 import mysql.connector
 from mysql.connector import pooling
@@ -26,3 +27,12 @@ def get_pool():
 
 def get_connection():
     return get_pool().get_connection()
+
+
+@contextmanager
+def get_conexao():
+    conn = get_connection()
+    try:
+        yield conn
+    finally:
+        conn.close()

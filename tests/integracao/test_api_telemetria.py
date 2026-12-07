@@ -1,8 +1,14 @@
+import httpx
 from fastapi.testclient import TestClient
 from servico_integracoes.app import api as api_modulo
 from servico_integracoes.app.api import app
 
 client = TestClient(app)
+
+
+class _RespostaHttpFake:
+    def __init__(self, status_code: int = 200):
+        self.status_code = status_code
 
 
 class _CursorFake:
@@ -51,6 +57,13 @@ class _ConexaoFake:
         self.committed = False
         self.closed = False
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
     def cursor(self, dictionary=False):
         return _CursorFake()
 
@@ -66,8 +79,12 @@ class _ConexaoFake:
 
 def test_endpoint_telemetria_retorna_201_e_rastreia_correlation_id(monkeypatch):
     conexao_fake = _ConexaoFake()
-    monkeypatch.setattr(api_modulo, "get_connection", lambda: conexao_fake)
-    monkeypatch.setattr(api_modulo, "_post_http_json", lambda url, payload: 200)
+    monkeypatch.setattr(api_modulo, "get_conexao", lambda: conexao_fake)
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda url, json=None, timeout=5.0: _RespostaHttpFake(200),
+    )
 
     resposta = client.post(
         "/api/v1/integracoes/telemetria",

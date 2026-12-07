@@ -1,5 +1,9 @@
 from datetime import datetime, timezone
+import os
 from typing import Callable
+
+import httpx
+
 from servico_nucleo.app.modelos import TelemetriaZona
 from servico_nucleo.app.motor_risco import avaliar_telemetria
 from servico_nucleo.app.repositorio import (
@@ -118,3 +122,20 @@ def executar_fluxo_telemetria(
     except Exception:
         conn.rollback()
         raise
+
+
+def processar_telemetria_e_alertas(conn, telemetria: TelemetriaZona, correlation_id: str) -> dict:
+    fonte_servico = getattr(telemetria, "fonte_servico", None) or "ESTACAO-METEO-SIM"
+    timeout_seg = float(os.getenv("WEBHOOK_TIMEOUT_SEG", "5.0"))
+
+    def _post_json(url: str, payload: dict) -> int:
+        response = httpx.post(url, json=payload, timeout=timeout_seg)
+        return response.status_code
+
+    return executar_fluxo_telemetria(
+        conn=conn,
+        dados=telemetria,
+        fonte_servico=fonte_servico,
+        correlation_id=correlation_id,
+        post_fn=_post_json,
+    )
